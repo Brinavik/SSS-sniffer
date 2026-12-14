@@ -4,7 +4,8 @@
 //   sss_sniffer --selftest           headless UI check, exit code 0/1
 //   sss_sniffer --capture-test PATH  capture 7 s on the loopback device, write a
 //                                    report to PATH plus PATH.png, exit 0 when
-//                                    packets arrived
+//                                    packets arrived; --no-follow keeps the full
+//                                    capture visible in the screenshot
 //   sss_sniffer --screenshot PATH    render the window to a PNG and exit
 
 #include <QApplication>
@@ -169,9 +170,14 @@ int main(int argc, char *argv[])
         const bool ipv6 = filter.contains(QLatin1Char('6'));
         // Optional third argument: a display filter applied before the capture
         // screenshot, so the filtered view can be verified automatically.
-        const QString displayFilter = (index + 3 < arguments.size())
-                                          ? arguments.at(index + 3)
-                                          : QString();
+        // A leading '--' marks a switch, not an expression.
+        const QString displayFilter =
+            (index + 3 < arguments.size()
+             && !arguments.at(index + 3).startsWith(QStringLiteral("--")))
+                ? arguments.at(index + 3)
+                : QString();
+        // --no-follow leaves the whole capture visible (for overview shots).
+        const bool noFollow = arguments.contains(QStringLiteral("--no-follow"));
 
         QString enumerationError;
         const QString device = pickLoopbackDevice(&enumerationError);
@@ -192,16 +198,15 @@ int main(int argc, char *argv[])
             QProcess::startDetached(QStringLiteral("ping.exe"), pingArguments);
         });
 
-        QTimer::singleShot(7000, &app, [&app, &window, reportPath, device, filter, displayFilter, started, startError, enumerationError]() {
+        QTimer::singleShot(7000, &app, [&app, &window, reportPath, device, filter, displayFilter, noFollow, started, startError, enumerationError]() {
             window.stopCapture();
             window.pollCapture();
 
             const bool filterApplied =
                 displayFilter.isEmpty() ? true : window.setDisplayFilter(displayFilter);
 
-            // Follow the busiest TCP conversation so the screenshot shows the
-            // flow restriction working, not just the filter.
-            const bool followed = window.followLargestFlow();
+            // Follow the busiest TCP conversation unless --no-follow was given.
+            const bool followed = noFollow ? false : window.followLargestFlow();
             const int flows = window.flowCount();
             const int attributedFlows = window.attributedFlowCount();
 
@@ -212,9 +217,17 @@ int main(int argc, char *argv[])
             const QString followedProcess = window.followedFlowProcess();
 
             const QString pngPath = reportPath + QStringLiteral(".png");
-            if (!window.selectFirstPacketWithProtocol(QStringLiteral("HTTP"))) {
-                window.selectFirstPacketWithProtocol(QStringLiteral("TCP"));
+            if (window.selectFirstPacketWithProtocol(QStringLiteral("HTTP"))) {
+                window.focusDetails({QStringLiteral("Hypertext Transfer Protocol")});
+            } else if (window.selectFirstPacketWithProtocol(QStringLiteral("TCP"))) {
+                window.focusDetails({QStringLiteral("Transmission Control Protocol")});
+            } else {
+                window.focusDetails({QStringLiteral("Loopback"),
+                                     QStringLiteral("Internet Control Message Protocol")});
             }
+            // Deliver pending layout requests before grabbing; otherwise a
+            // freshly shortened/longer status bar label keeps its old width.
+            QCoreApplication::processEvents();
             window.grab().save(pngPath, "PNG");
 
             // Regression check: after following a flow, switching to demo data

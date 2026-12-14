@@ -48,7 +48,7 @@ start the program elevated (the toolbar has an `Elevate` button for that).
 | Mode | Purpose |
 |---|---|
 | `--selftest` | builds the window headless, checks the panes, exits 0/1 |
-| `--capture-test <report> [bpf] [display-filter]` | captures 7 s on loopback, writes the report and a PNG |
+| `--capture-test <report> [bpf] [display-filter] [--no-follow]` | captures 7 s on loopback, writes the report and a PNG |
 | `--process-test <report>` | opens a loopback connection and reports the resolved PID and image |
 | `--screenshot <png>` | renders the window to a PNG |
 

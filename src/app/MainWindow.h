@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QMainWindow>
 #include <QModelIndex>
+#include <QStringList>
 
 #include "capture/CaptureThread.h"
 #include "capture/DeviceEnumerator.h"
@@ -62,6 +63,9 @@ public:
     int attributedFlowCount() const;
     QString protocolSummary() const;
     bool selectFirstPacketWithProtocol(const QString &protocol);
+    // Collapses the detail tree and expands only the named protocol nodes;
+    // used to frame screenshots on the application layer.
+    void focusDetails(const QStringList &expandedNodes);
     bool followFlow(int flowIndex);
     bool followLargestFlow();
     QString followedFlowProcess() const;

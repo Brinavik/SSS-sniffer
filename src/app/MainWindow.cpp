@@ -563,9 +563,11 @@ void MainWindow::stopCapture()
     m_stopAction->setEnabled(false);
     refreshFlows();
     updateCounters();
-    statusBar()->showMessage(QString("Capture stopped: %1 packets, %2 TCP flows")
+    const int flows = m_flows->count();
+    statusBar()->showMessage(QString("Capture stopped: %1 packets, %2 TCP flow%3")
                                  .arg(m_model->rowCount())
-                                 .arg(m_flows->count()));
+                                 .arg(flows)
+                                 .arg(flows == 1 ? QString() : QStringLiteral("s")));
 }
 
 void MainWindow::pollCapture()
@@ -755,6 +757,22 @@ void MainWindow::showPacketDetail(const sss::model::PacketRecord &record)
     m_details->resizeColumnToContents(0);
 }
 
+void MainWindow::focusDetails(const QStringList &expandedNodes)
+{
+    m_details->collapseAll();
+    for (int i = 0; i < m_details->topLevelItemCount(); ++i) {
+        QTreeWidgetItem *item = m_details->topLevelItem(i);
+        const QString text = item->text(0);
+        for (const QString &needle : expandedNodes) {
+            if (text.contains(needle, Qt::CaseInsensitive)) {
+                item->setExpanded(true);
+                m_details->scrollToItem(item);
+                break;
+            }
+        }
+    }
+}
+
 void MainWindow::showPacketHex(const sss::model::PacketRecord &record)
 {
     m_hex->setPlainText(hexDump(record.raw));
@@ -765,12 +783,20 @@ void MainWindow::updateCounters()
 {
     const sss::capture::CaptureStats stats = m_capture->stats();
 
-    QString text = QString("%1 packets").arg(m_model->rowCount());
+    QString text;
     if (m_proxy->isFiltering()) {
-        text += QString(" | showing %1").arg(m_proxy->rowCount());
-    }
-    if (m_flows->count() > 0) {
-        text += QString(" | %1 TCP flows").arg(m_flows->count());
+        // Keep this compact: the status bar places the privilege badge right
+        // next to it, and a long label would be overlapped.
+        text = QString("%1/%2 pkts")
+                   .arg(m_proxy->rowCount())
+                   .arg(m_model->rowCount());
+    } else {
+        text = QString("%1 packets").arg(m_model->rowCount());
+        if (m_flows->count() > 0) {
+            text += QString(" | %1 flow%2")
+                        .arg(m_flows->count())
+                        .arg(m_flows->count() == 1 ? QString() : QStringLiteral("s"));
+        }
     }
     if (stats.dropped > 0 || stats.interfaceDropped > 0) {
         text += QString(" | dropped %1").arg(stats.dropped + stats.interfaceDropped);
